@@ -29,10 +29,10 @@ A plugin for [droidtop](https://github.com/Droidtop/droidtop) that works with an
 ## What it does
 
 - **Finds RetroArch** on the device and shows whether it is installed, in a status tile.
-- **Launches it** with a chosen core and game, through RetroArch's own documented Intent extras.
-- **Downloads cores** from `buildbot.libretro.com`, and lists the cores for every system you play with RetroArch.
+- **Opens RetroArch** using its Android launcher entry.
+- **Lists the cores** configured for the systems you play with RetroArch.
 - **Controls the running game**, when you turn on RetroArch's network commands: save and load state, change slot, fast-forward and shaders, from droidtop's companion screen.
-- **Quick Menu panel.** RetroArch's status, your cores and the install action, on R2.
+- **Quick Menu panel.** RetroArch's status, your configured cores and the Open RetroArch action, on R2.
 
 Every fact the plugin relies on is cited against RetroArch's own source in [DESIGN.md](DESIGN.md).
 
@@ -46,9 +46,9 @@ You need [droidtop](https://github.com/Droidtop/droidtop). You also need RetroAr
 
 You can also browse the catalog at [droidtop.github.io](https://droidtop.github.io/), or open this plugin's install page directly: [Install in droidtop](https://droidtop.github.io/install-plugin?catalog=https%3A%2F%2Fraw.githubusercontent.com%2Fdroidtop%2Fdroidtop-platforms%2Fmain%2Fdroidtop-plugins%2Findex.json&id=droidtop.retroarch). That link only opens a review inside droidtop.
 
-## Root is optional
+## Core setup
 
-Nothing here needs root. Without it, you download a core and place it through RetroArch's own screens. With a root helper plugin you allow, such as Shizuku running as root, the plugin can also put a downloaded core into RetroArch's own cores folder. The plugin never runs `su` itself. DESIGN.md section 7 lists each feature's non-root and root path.
+Install or update cores in RetroArch's **Online Updater > Core Downloader**.
 
 ## For developers
 
@@ -56,8 +56,7 @@ Nothing here needs root. Without it, you download a core and place it through Re
 
 - `manifest.template.json` — the plugin manifest (`droidtop.retroarch`,
   `native_bundle`, contract 2: a Quick Menu panel `ui.panel`, a status tile,
-  a settings page and the app bridge; an optional `priv.shell` root helper for
-  installing cores — see DESIGN.md 7).
+  a settings page and the app bridge).
 - `src/dev/droidtop/plugins/retroarch/RetroArchPlugin.kt` — the plugin.
   `RetroArchViews.kt` holds the pages droidtop draws, `RetroArchState.kt` its
   small files and the core-name rules.

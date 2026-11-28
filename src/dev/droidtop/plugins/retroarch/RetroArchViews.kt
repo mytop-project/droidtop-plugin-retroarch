@@ -10,33 +10,16 @@ internal data class PanelModel(
     val systems: List<SystemCore>,
     /** True when [systems] is droidtop's own list of every system with games, false when it is only the ones heard through the event. */
     val systemsFromLibrary: Boolean,
-    /** Cores this plugin downloaded. */
-    val downloaded: Set<String>,
-    /** Cores found in RetroArch's own folder at the last look, or null when the user has not looked. */
-    val inRetroArch: Set<String>?,
-    /** Whether an allowed root helper can put a core into RetroArch's folder. */
-    val elevated: Boolean,
-    val settings: RetroArchSettings,
 )
 
-/**
- * The plugin's pages as droidtop view documents (docs/plugin-api.md 1.6): droidtop draws them, so they look and move
- * like the rest of the Quick Menu and Settings. Ops the pages call back: `launch`, `scan`, `save` and the job
- * `install_core`.
- */
+/** RetroArch panel and running-game controls. */
 internal object RetroArchViews {
     const val OP_LAUNCH = "launch"
-    const val OP_SCAN = "scan"
-    const val OP_SAVE = "save"
-    const val OP_INSTALL_CORE = "install_core"
 
-    const val INPUT_CORE_NAME = "core_name"
-    const val TOGGLE_AUTO_DOWNLOAD = "auto_download"
-    const val TOGGLE_AUTO_INSTALL = "auto_install"
 
     /** The Quick Menu panel: status, the user's systems with their cores, the install action and the settings. */
     fun panel(m: PanelModel): JSONObject = view(
-        *listOfNotNull(statusSection(m), coresSection(m), installSection(m), settingsSection(m.settings)).toTypedArray(),
+        *listOfNotNull(statusSection(m), coresSection(m)).toTypedArray(),
     )
 
     /**
@@ -82,11 +65,11 @@ internal object RetroArchViews {
 
     /** The plugin's own page under Settings: the same settings, then the facts a person looks up rarely. */
     fun settingsPage(m: PanelModel): JSONObject = view(
-        settingsSection(m.settings),
+
         section(
             "about", "About",
             info("package", "RetroArch package", m.installedPackage ?: "Not installed"),
-            info("source", "Cores come from", "buildbot.libretro.com"),
+            info("source", "Core setup", null, "In RetroArch, open Online Updater > Core Downloader."),
             info(
                 "systems", if (m.systemsFromLibrary) "Systems with RetroArch" else "Systems seen", m.systems.size.toString(),
                 if (m.systemsFromLibrary) null else "Allow \"See your library\" to list them all.",
@@ -102,21 +85,8 @@ internal object RetroArchViews {
         m.installedPackage?.let { section("status", null, button("launch", "Open RetroArch", null, call(OP_LAUNCH))) }
 
     private fun coresSection(m: PanelModel): JSONObject {
-        val looked = m.inRetroArch != null
         val rows = m.systems.map { system ->
-            val status = RetroArchCores.status(system.core, m.inRetroArch, m.downloaded)
-            val canInstall = status == CoreStatus.DOWNLOADED || status == CoreStatus.MISSING
-            row(
-                id = "system_${system.id}",
-                title = system.name,
-                subtitle = system.core.ifBlank { "No core chosen" },
-                value = RetroArchCores.label(status, looked),
-                action = if (canInstall && RetroArchCores.isValidName(system.core)) {
-                    job(OP_INSTALL_CORE, JSONObject().put("core", system.core), "Installing ${system.core}")
-                } else {
-                    null
-                },
-            )
+            info("system_${system.id}", system.name, system.core.ifBlank { "No core chosen" })
         }
         val items = rows.ifEmpty {
             listOf(
@@ -130,32 +100,8 @@ internal object RetroArchViews {
                 ),
             )
         }.toMutableList()
-        if (m.elevated) {
-            items += button(
-                "scan", "Check what RetroArch has", null,
-                call(OP_SCAN),
-            )
-        }
         return JSONObject().put("id", "cores").put("title", "Cores for your systems").put("items", JSONArray(items))
     }
-
-    private fun installSection(m: PanelModel): JSONObject = section(
-        "install", "Get a core",
-        text(INPUT_CORE_NAME, "Core name", "", "For example snes9x or mgba"),
-        button(
-            "install", if (m.elevated) "Download and install" else "Download", null,
-            job(OP_INSTALL_CORE, JSONObject(), "Installing a core"),
-        ),
-        *listOfNotNull(
-            if (m.elevated) null else info("elevated", "Then install it in RetroArch", null, "Online Updater, Core Downloader"),
-        ).toTypedArray(),
-    )
-
-    private fun settingsSection(s: RetroArchSettings): JSONObject = section(
-        "settings", "Settings",
-        toggle(TOGGLE_AUTO_DOWNLOAD, "Get cores automatically", s.autoDownload, "When you pick RetroArch for a system"),
-        toggle(TOGGLE_AUTO_INSTALL, "Copy cores into RetroArch", s.autoInstall, "Needs a root helper"),
-    )
 
     // ---- the view schema's node and action shapes ----
 
@@ -172,19 +118,9 @@ internal object RetroArchViews {
 
     private fun info(id: String, title: String, value: String?, subtitle: String? = null) = node("info", id, title, subtitle, value)
 
-    private fun text(id: String, title: String, value: String, subtitle: String? = null) = node("text", id, title, subtitle, value)
-
-    private fun toggle(id: String, title: String, value: Boolean, subtitle: String? = null) =
-        node("toggle", id, title, subtitle, value).put("action", call(OP_SAVE))
-
     private fun button(id: String, title: String, subtitle: String?, action: JSONObject) =
         node("button", id, title, subtitle, null).put("action", action)
 
-    private fun row(id: String, title: String, subtitle: String?, value: String?, action: JSONObject?): JSONObject =
-        node("row", id, title, subtitle, value).apply { action?.let { put("action", it) } }
-
     private fun call(op: String): JSONObject = JSONObject().put("kind", "call").put("op", op)
 
-    private fun job(op: String, args: JSONObject, title: String): JSONObject =
-        JSONObject().put("kind", "job").put("op", op).put("args", args).put("title", title)
 }
